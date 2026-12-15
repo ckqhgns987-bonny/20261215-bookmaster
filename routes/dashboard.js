@@ -332,6 +332,8 @@ router.get('/books', requireAuth, async (req, res) => {
           b.title,
           b.author,
           b.publisher,
+          b.isbn,
+          b.kdc,
           b.hypothesis_category,
           b.stationery_category,
         ]

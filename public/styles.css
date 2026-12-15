@@ -467,6 +467,40 @@ button:disabled {
   font-weight: 500;
 }
 
+/* ---------- 사내 도서 통합 검색 전용 패널 ---------- */
+.quick-search-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.quick-search-form input {
+  flex: 1;
+  min-width: 240px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+
+.quick-search-form select {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  background-color: #ffffff;
+  color: var(--text-main);
+  font-family: inherit;
+}
+
+.book-search-panel .table-wrap {
+  margin-top: 14px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
 /* ---------- 추천 도서 테이블 ---------- */
 .search-inline {
   display: flex;

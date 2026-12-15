@@ -60,6 +60,14 @@ const bookFilterInput = document.getElementById('book-filter-input');
 const bookFilterBtn = document.getElementById('book-filter-btn');
 const bookResetBtn = document.getElementById('book-reset-btn');
 
+const quickSearchForm = document.getElementById('quick-book-search-form');
+const quickSearchInput = document.getElementById('quick-book-search-input');
+const quickCoreFilter = document.getElementById('quick-book-core-filter');
+const quickSearchCount = document.getElementById('quick-search-count');
+const quickSearchResultWrap = document.getElementById('quick-search-result-wrap');
+const quickSearchTbody = document.getElementById('quick-search-tbody');
+const quickSearchResetBtn = document.getElementById('quick-book-reset-btn');
+
 /**
  * 직무 코드를 한글 직책명으로 변환합니다.
  */
@@ -498,8 +506,8 @@ mdReportForm.addEventListener('submit', async (e) => {
   }
 });
 
-// 테이블 키워드 검색 및 초기화
-bookFilterBtn.addEventListener('click', async () => {
+// 테이블 키워드 검색 (버튼 + Enter 키 지원) 및 초기화
+async function runTableFilterSearch() {
   const q = bookFilterInput.value.trim();
   if (!q) {
     await loadDashboardData();
@@ -516,11 +524,111 @@ bookFilterBtn.addEventListener('click', async () => {
   } catch (err) {
     alert(err.message);
   }
+}
+
+bookFilterBtn.addEventListener('click', runTableFilterSearch);
+bookFilterInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    runTableFilterSearch();
+  }
 });
 
 bookResetBtn.addEventListener('click', async () => {
   bookFilterInput.value = '';
   await loadDashboardData();
+});
+
+// 사내 도서 통합 검색 전용 패널 렌더링 (XSS 방지: textContent 사용)
+function renderQuickSearchResults(books, totalMatched) {
+  quickSearchTbody.textContent = '';
+  quickSearchResultWrap.hidden = false;
+  quickSearchCount.textContent = `총 ${totalMatched.toLocaleString()}건 (상위 ${books.length}건 표시)`;
+
+  if (!books || books.length === 0) {
+    const emptyTr = document.createElement('tr');
+    const emptyTd = document.createElement('td');
+    emptyTd.colSpan = 7;
+    emptyTd.className = 'empty-cell';
+    emptyTd.textContent = '검색 조건에 일치하는 도서가 없습니다.';
+    emptyTr.appendChild(emptyTd);
+    quickSearchTbody.appendChild(emptyTr);
+    return;
+  }
+
+  books.forEach((book) => {
+    const tr = document.createElement('tr');
+    const isCore = book.is_core_book === 'Y';
+
+    const tdDistrict = document.createElement('td');
+    tdDistrict.textContent = book.district_type || '-';
+    tr.appendChild(tdDistrict);
+
+    const tdCore = document.createElement('td');
+    const coreSpan = document.createElement('span');
+    coreSpan.className = isCore ? 'pill-core' : 'pill-normal';
+    coreSpan.textContent = isCore ? '핵심도서' : '일반도서';
+    tdCore.appendChild(coreSpan);
+    tr.appendChild(tdCore);
+
+    const tdTitle = document.createElement('td');
+    const strongTitle = document.createElement('strong');
+    strongTitle.textContent = book.title || '-';
+    tdTitle.appendChild(strongTitle);
+    if (book.author) {
+      const subAuthor = document.createElement('div');
+      subAuthor.style.fontSize = '0.78rem';
+      subAuthor.style.color = '#5c667a';
+      subAuthor.textContent = book.author;
+      tdTitle.appendChild(subAuthor);
+    }
+    tr.appendChild(tdTitle);
+
+    const tdPub = document.createElement('td');
+    tdPub.textContent = `${book.publisher || '-'} (${book.publish_year || '-'})`;
+    tr.appendChild(tdPub);
+
+    const tdShelf = document.createElement('td');
+    tdShelf.textContent = `${book.subject_major || '일반'} · KDC ${book.kdc || '-'}`;
+    tr.appendChild(tdShelf);
+
+    const tdStats = document.createElement('td');
+    tdStats.textContent = `대출 ${Number(book.library_loans || 0).toLocaleString()} / 판매 ${Number(book.monthly_book_sales || 0).toLocaleString()}권`;
+    tr.appendChild(tdStats);
+
+    const tdStat = document.createElement('td');
+    tdStat.textContent = `${book.stationery_category || '-'} (${book.stationery_attach_rate ?? 0}%)`;
+    tr.appendChild(tdStat);
+
+    quickSearchTbody.appendChild(tr);
+  });
+}
+
+quickSearchForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = quickSearchInput.value.trim();
+  const isCore = quickCoreFilter.value;
+
+  quickSearchCount.textContent = '검색 중...';
+  try {
+    const district = encodeURIComponent(state.selectedDistrict);
+    const keyword = encodeURIComponent(q);
+    const res = await apiRequest(
+      `/api/dashboard/books?district=${district}&q=${keyword}&isCore=${isCore}&limit=30`
+    );
+    renderQuickSearchResults(res.books, res.totalMatched);
+  } catch (err) {
+    quickSearchCount.textContent = '검색 오류';
+    alert(err.message);
+  }
+});
+
+quickSearchResetBtn.addEventListener('click', () => {
+  quickSearchInput.value = '';
+  quickCoreFilter.value = '';
+  quickSearchCount.textContent = '검색 대기';
+  quickSearchResultWrap.hidden = true;
+  quickSearchTbody.textContent = '';
 });
 
 // 페이지 최초 로드 시 기존 로그인 세션 복구 시도

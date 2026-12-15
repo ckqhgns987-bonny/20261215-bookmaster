@@ -144,6 +144,53 @@
         </article>
       </section>
 
+      <!-- 사내 도서 통합 검색 전용 패널 -->
+      <section class="panel book-search-panel" aria-label="사내 도서 통합 검색">
+        <div class="panel-header">
+          <div>
+            <h3>사내 도서 통합 검색</h3>
+            <span class="panel-caption">서명, 저자, 출판사, ISBN, KDC 분류번호로 즉시 검색 (Enter 지원)</span>
+          </div>
+          <span id="quick-search-count" class="badge-tag">검색 대기</span>
+        </div>
+
+        <form id="quick-book-search-form" class="quick-search-form">
+          <input
+            type="text"
+            id="quick-book-search-input"
+            placeholder="검색어를 입력하세요 (예: 한강, 돈의 속성, 창비, 813.7, 재테크)"
+          />
+          <select id="quick-book-core-filter" aria-label="핵심도서 필터">
+            <option value="">전체 도서</option>
+            <option value="Y">핵심도서만</option>
+            <option value="N">일반도서만</option>
+          </select>
+          <button type="submit" id="quick-book-search-btn" class="btn-primary">
+            도서 검색
+          </button>
+          <button type="button" id="quick-book-reset-btn" class="btn-outline">
+            닫기
+          </button>
+        </form>
+
+        <div id="quick-search-result-wrap" class="table-wrap" hidden>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>상권</th>
+                <th>구분</th>
+                <th>서명 / 저자</th>
+                <th>출판사 / 출판년도</th>
+                <th>서가 (KDC · 주제)</th>
+                <th>대출 / 월판매</th>
+                <th>연계 문구 (동반구매율)</th>
+              </tr>
+            </thead>
+            <tbody id="quick-search-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
       <!-- 차트 영역 (상권별 비교 + 세부 카테고리별 판매량) -->
       <section class="charts-grid">
         <div class="panel">
