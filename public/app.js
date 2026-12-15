@@ -126,11 +126,16 @@ async function apiRequest(url, options = {}) {
 /**
  * 로그인 화면과 대시보드 화면을 전환합니다.
  */
-function showDashboard(user) {
+function showDashboard(user, options = {}) {
   state.user = user;
   loginScreen.hidden = true;
   dashboardScreen.hidden = false;
   window.scrollTo({ top: 0, behavior: 'instant' });
+
+  // 브라우저 뒤로가기 시 로그인 화면으로 돌아갈 수 있도록 히스토리 상태 추가
+  if (!options.skipHistory && window.location.hash !== '#dashboard') {
+    window.history.pushState({ view: 'dashboard' }, '', '#dashboard');
+  }
 
   userRoleBadge.textContent = formatRoleName(user.role);
   userNameLabel.textContent = `${user.name} (${user.employeeNo})`;
@@ -179,7 +184,7 @@ function applyDistrictPreset(district) {
   mdPeakTimeInput.value = preset.peakTime;
 }
 
-function handleLogout() {
+function handleLogout(fromPopState = false) {
   state.token = '';
   state.user = null;
   sessionStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -187,6 +192,11 @@ function handleLogout() {
   loginScreen.hidden = false;
   bookmasterResult.hidden = true;
   mdReportResult.hidden = true;
+  window.scrollTo({ top: 0, behavior: 'instant' });
+
+  if (!fromPopState && window.location.hash === '#dashboard') {
+    window.history.replaceState({ view: 'login' }, '', '#login');
+  }
 }
 
 /**
@@ -430,8 +440,15 @@ loginForm.addEventListener('submit', async (e) => {
   }
 });
 
-// 로그아웃
-logoutBtn.addEventListener('click', handleLogout);
+// 로그아웃 버튼 클릭
+logoutBtn.addEventListener('click', () => handleLogout(false));
+
+// 브라우저 뒤로가기(←) 버튼 클릭 시 대시보드에서 로그인 화면으로 복귀
+window.addEventListener('popstate', () => {
+  if (window.location.hash !== '#dashboard' && state.token) {
+    handleLogout(true);
+  }
+});
 
 // 상권 선택 탭 클릭
 districtTabsEl.addEventListener('click', async (e) => {
