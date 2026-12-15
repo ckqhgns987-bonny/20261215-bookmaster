@@ -472,12 +472,37 @@ button:disabled {
   gap: 8px;
 }
 
+.ai-context-row select,
 .ai-context-row input {
-  padding: 8px 10px;
+  padding: 9px 10px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   font-family: inherit;
+  background-color: #ffffff;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.recommended-copy-box {
+  background: #f2f8ef;
+  border: 1px solid #cde5c4;
+  border-left: 4px solid var(--kyobo-green);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.recommended-copy-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--kyobo-green-hover);
+  margin-bottom: 4px;
+}
+
+.recommended-copy-line {
+  font-size: 0.85rem;
+  color: var(--text-main);
+  line-height: 1.45;
 }
 
 .ai-form {

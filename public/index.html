@@ -274,24 +274,27 @@
           </p>
           <form id="md-report-form" class="ai-form-stack">
             <div class="ai-context-row">
-              <input
-                type="text"
-                id="md-branch-name"
-                placeholder="지점명 (예: 광화문점)"
-                maxlength="60"
-              />
-              <input
-                type="text"
-                id="md-age-group"
-                placeholder="주요 연령대 (예: 3040 직장인)"
-                maxlength="60"
-              />
-              <input
-                type="text"
-                id="md-peak-time"
-                placeholder="피크타임 (예: 평일 12:00~14:00 점심시간)"
-                maxlength="80"
-              />
+              <select id="md-branch-name" aria-label="지점 선택">
+                <option value="광화문점">광화문점</option>
+                <option value="강남점">강남점</option>
+                <option value="대치/목동학군점">대치/목동학군점</option>
+                <option value="신촌/안암대학가점">신촌/안암대학가점</option>
+                <option value="전 지점 통합">전 지점 통합</option>
+              </select>
+              <select id="md-age-group" aria-label="연령대 선택">
+                <option value="직장인">직장인</option>
+                <option value="대학생">대학생</option>
+                <option value="초중고">초중고</option>
+              </select>
+              <select id="md-peak-time" aria-label="타임 선택">
+                <option value="평일">평일</option>
+                <option value="주말">주말</option>
+              </select>
+            </div>
+            <div id="md-recommended-copy" class="recommended-copy-box">
+              <div class="recommended-copy-title">추천 매대 문구</div>
+              <p id="md-copy-line1" class="recommended-copy-line"></p>
+              <p id="md-copy-line2" class="recommended-copy-line"></p>
             </div>
             <div class="ai-form">
               <input

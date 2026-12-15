@@ -50,6 +50,8 @@ const mdReportForm = document.getElementById('md-report-form');
 const mdBranchNameInput = document.getElementById('md-branch-name');
 const mdAgeGroupInput = document.getElementById('md-age-group');
 const mdPeakTimeInput = document.getElementById('md-peak-time');
+const mdCopyLine1 = document.getElementById('md-copy-line1');
+const mdCopyLine2 = document.getElementById('md-copy-line2');
 const mdFocusTopicInput = document.getElementById('md-focus-topic');
 const mdReportBtn = document.getElementById('md-report-btn');
 const mdRbacNotice = document.getElementById('md-rbac-notice');
@@ -153,35 +155,77 @@ function showDashboard(user, options = {}) {
 }
 
 /**
- * 선택된 상권에 맞는 기본 지점명·연령대·피크타임 프리셋을 채웁니다.
+ * 선택된 상권에 맞는 기본 지점명·연령대·타임 프리셋을 채웁니다.
  */
 function applyDistrictPreset(district) {
   const presets = {
     회사상권: {
       branchName: '광화문점',
-      ageGroup: '3040 직장인',
-      peakTime: '평일 12:00~14:00 점심시간',
+      ageGroup: '직장인',
+      peakTime: '평일',
     },
     학군지역: {
       branchName: '대치/목동학군점',
-      ageGroup: '초·중·고 학생 및 학부모',
-      peakTime: '평일 16:00~19:00 하교시간',
+      ageGroup: '초중고',
+      peakTime: '평일',
     },
     대학가상권: {
       branchName: '신촌/안암대학가점',
-      ageGroup: '20대 대학생·취준생',
-      peakTime: '평일 14:00~18:00 공강·하교시간',
+      ageGroup: '대학생',
+      peakTime: '평일',
     },
     전체: {
       branchName: '전 지점 통합',
-      ageGroup: '전 연령대',
-      peakTime: '주중·주말 피크타임 통합',
+      ageGroup: '직장인',
+      peakTime: '평일',
     },
   };
   const preset = presets[district] || presets['전체'];
   mdBranchNameInput.value = preset.branchName;
   mdAgeGroupInput.value = preset.ageGroup;
   mdPeakTimeInput.value = preset.peakTime;
+  updateMdRecommendedCopy();
+}
+
+/**
+ * 지점·연령대·타임 선택 조합에 따라 2줄 추천 매대 문구를 즉시 생성합니다.
+ */
+function updateMdRecommendedCopy() {
+  const branch = mdBranchNameInput.value || '광화문점';
+  const ageGroup = mdAgeGroupInput.value || '직장인';
+  const peakTime = mdPeakTimeInput.value || '평일';
+
+  const copyTable = {
+    '직장인_평일': [
+      `"점심시간 10분, ${branch} 직장인의 커리어와 자산을 키우는 핵심 서가"`,
+      '추천 구성: 경제경영·자기계발 베스트셀러 + 고급 볼펜·업무용 다이어리 묶음 매대',
+    ],
+    '직장인_주말': [
+      `"주말의 여유, ${branch}에서 만나는 마음 충전 에세이와 재테크 인사이트"`,
+      '추천 구성: 힐링 에세이·돈관리 신간 + 만년필·감성 북마크·노트 크로스셀링 매대',
+    ],
+    '대학생_평일': [
+      `"공강 시간 집중 UP! ${branch} 전공·어학·취업 실전 대비 핵심 큐레이션"`,
+      '추천 구성: 전공/자격증·외국어 도서 + 스터디 플래너·형광펜·메모지 세트 매대',
+    ],
+    '대학생_주말': [
+      `"스펙과 취향을 함께 채우는 ${branch} 주말 캠퍼스 추천 도서전"`,
+      '추천 구성: 취업/어학 인기서·인문교양 + 다꾸/필기구·독서대 연계 매대',
+    ],
+    '초중고_평일': [
+      `"방과 후 성적 점프! ${branch} 학군 맞춤 핵심 참고서 & 오답 정복 코너"`,
+      '추천 구성: 학습참고서·문제집 + 오답노트·3색 볼펜·집중 타이머 문구 묶음 매대',
+    ],
+    '초중고_주말': [
+      `"주말 가족과 함께 고르는 ${branch} 개념 완성 참고서 & 과학 교양 베스트"`,
+      '추천 구성: 과목별 베스트 문제집·청소년 교양 + 스터디 플래너·필기구 세트 매대',
+    ],
+  };
+
+  const key = `${ageGroup}_${peakTime}`;
+  const [line1, line2] = copyTable[key] || copyTable['직장인_평일'];
+  mdCopyLine1.textContent = line1;
+  mdCopyLine2.textContent = line2;
 }
 
 function handleLogout(fromPopState = false) {
@@ -491,6 +535,11 @@ bookmasterForm.addEventListener('submit', async (e) => {
     bookmasterBtn.disabled = false;
     bookmasterBtn.textContent = 'AI 도서 찾기';
   }
+});
+
+// 지점·연령대·타임 선택 변경 시 2줄 추천 매대 문구 즉시 갱신
+[mdBranchNameInput, mdAgeGroupInput, mdPeakTimeInput].forEach((selectEl) => {
+  selectEl.addEventListener('change', updateMdRecommendedCopy);
 });
 
 // 매장 MD 발주·매대 기획 리포트 생성
