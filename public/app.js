@@ -1,0 +1,528 @@
+/**
+ * 교보문고 사내 도서·문구 큐레이션 AI 대시보드 프론트엔드 스크립트 (public/app.js)
+ * ============================================================================
+ * - 사내 로그인 인증 및 세션 유지 (Bearer Token)
+ * - 상권별 KPI 카드 및 Chart.js 시각화 차트 렌더링
+ * - 북마스터 다중 단서 역추적 AI & 매장 MD 발주·매대 리포트 연동
+ * - 보안 원칙: 모든 동적 텍스트는 textContent로 렌더링하여 XSS를 원천 차단합니다.
+ */
+
+const TOKEN_STORAGE_KEY = 'kyobo_dashboard_token';
+
+const state = {
+  token: sessionStorage.getItem(TOKEN_STORAGE_KEY) || '',
+  user: null,
+  selectedDistrict: '전체',
+  districtChart: null,
+  categoryChart: null,
+};
+
+// DOM 요소 참조
+const loginScreen = document.getElementById('login-screen');
+const dashboardScreen = document.getElementById('dashboard-screen');
+const loginForm = document.getElementById('login-form');
+const employeeNoInput = document.getElementById('employee-no');
+const passwordInput = document.getElementById('employee-password');
+const loginErrorEl = document.getElementById('login-error');
+
+const dataModeBadge = document.getElementById('data-mode-badge');
+const userRoleBadge = document.getElementById('user-role-badge');
+const userNameLabel = document.getElementById('user-name-label');
+const userBranchLabel = document.getElementById('user-branch-label');
+const logoutBtn = document.getElementById('logout-btn');
+
+const districtTabsEl = document.getElementById('district-tabs');
+const kpiCoreSalesShare = document.getElementById('kpi-core-sales-share');
+const kpiCoreRatioSub = document.getElementById('kpi-core-ratio-sub');
+const kpiAvgAttach = document.getElementById('kpi-avg-attach');
+const kpiCoreAttachSub = document.getElementById('kpi-core-attach-sub');
+const kpiBookSales = document.getElementById('kpi-book-sales');
+const kpiTotalBooksSub = document.getElementById('kpi-total-books-sub');
+const kpiStationerySales = document.getElementById('kpi-stationery-sales');
+const categoryChartCaption = document.getElementById('category-chart-caption');
+
+const bookmasterForm = document.getElementById('bookmaster-form');
+const bookmasterQueryInput = document.getElementById('bookmaster-query');
+const bookmasterBtn = document.getElementById('bookmaster-btn');
+const bookmasterResult = document.getElementById('bookmaster-result');
+
+const mdReportForm = document.getElementById('md-report-form');
+const mdBranchNameInput = document.getElementById('md-branch-name');
+const mdAgeGroupInput = document.getElementById('md-age-group');
+const mdPeakTimeInput = document.getElementById('md-peak-time');
+const mdFocusTopicInput = document.getElementById('md-focus-topic');
+const mdReportBtn = document.getElementById('md-report-btn');
+const mdRbacNotice = document.getElementById('md-rbac-notice');
+const mdReportResult = document.getElementById('md-report-result');
+
+const recommendationsTbody = document.getElementById('recommendations-tbody');
+const bookFilterInput = document.getElementById('book-filter-input');
+const bookFilterBtn = document.getElementById('book-filter-btn');
+const bookResetBtn = document.getElementById('book-reset-btn');
+
+/**
+ * 직무 코드를 한글 직책명으로 변환합니다.
+ */
+function formatRoleName(role) {
+  const roleMap = {
+    md: '도서 MD',
+    bookmaster: '북마스터',
+    manager: '점장',
+    admin: '관리자',
+  };
+  return roleMap[role] || role;
+}
+
+/**
+ * 인증 토큰을 포함해 백엔드 API를 호출하는 공통 함수입니다.
+ */
+async function apiRequest(url, options = {}) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {}),
+  };
+
+  if (state.token) {
+    headers.Authorization = `Bearer ${state.token}`;
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  const data = await response.json();
+
+  if (response.status === 401 && state.token) {
+    // 세션이 만료된 경우 자동 로그아웃 처리
+    handleLogout();
+    throw new Error(data.message || '인증 세션이 만료되었습니다.');
+  }
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || '요청 처리 중 오류가 발생했습니다.');
+  }
+
+  return data;
+}
+
+/**
+ * 로그인 화면과 대시보드 화면을 전환합니다.
+ */
+function showDashboard(user) {
+  state.user = user;
+  loginScreen.hidden = true;
+  dashboardScreen.hidden = false;
+
+  userRoleBadge.textContent = formatRoleName(user.role);
+  userNameLabel.textContent = `${user.name} (${user.employeeNo})`;
+  userBranchLabel.textContent = user.branchName;
+
+  // 직무 권한(RBAC)에 따라 MD 전용 발주 리포트 버튼 활성화 여부 결정
+  const canGenerateMdReport = ['md', 'manager', 'admin'].includes(user.role);
+  mdReportBtn.disabled = !canGenerateMdReport;
+  mdBranchNameInput.disabled = !canGenerateMdReport;
+  mdAgeGroupInput.disabled = !canGenerateMdReport;
+  mdPeakTimeInput.disabled = !canGenerateMdReport;
+  mdFocusTopicInput.disabled = !canGenerateMdReport;
+  mdRbacNotice.hidden = canGenerateMdReport;
+  applyDistrictPreset(state.selectedDistrict);
+}
+
+/**
+ * 선택된 상권에 맞는 기본 지점명·연령대·피크타임 프리셋을 채웁니다.
+ */
+function applyDistrictPreset(district) {
+  const presets = {
+    회사상권: {
+      branchName: '광화문점',
+      ageGroup: '3040 직장인',
+      peakTime: '평일 12:00~14:00 점심시간',
+    },
+    학군지역: {
+      branchName: '대치/목동학군점',
+      ageGroup: '초·중·고 학생 및 학부모',
+      peakTime: '평일 16:00~19:00 하교시간',
+    },
+    대학가상권: {
+      branchName: '신촌/안암대학가점',
+      ageGroup: '20대 대학생·취준생',
+      peakTime: '평일 14:00~18:00 공강·하교시간',
+    },
+    전체: {
+      branchName: '전 지점 통합',
+      ageGroup: '전 연령대',
+      peakTime: '주중·주말 피크타임 통합',
+    },
+  };
+  const preset = presets[district] || presets['전체'];
+  mdBranchNameInput.value = preset.branchName;
+  mdAgeGroupInput.value = preset.ageGroup;
+  mdPeakTimeInput.value = preset.peakTime;
+}
+
+function handleLogout() {
+  state.token = '';
+  state.user = null;
+  sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  dashboardScreen.hidden = true;
+  loginScreen.hidden = false;
+  bookmasterResult.hidden = true;
+  mdReportResult.hidden = true;
+}
+
+/**
+ * 상권별 요약 지표와 차트, 추천 도서 목록을 불러옵니다.
+ */
+async function loadDashboardData() {
+  const district = encodeURIComponent(state.selectedDistrict);
+
+  const [summaryData, recsData] = await Promise.all([
+    apiRequest(`/api/dashboard/summary?district=${district}`),
+    apiRequest(`/api/dashboard/recommendations?district=${district}&limit=10`),
+  ]);
+
+  dataModeBadge.textContent =
+    summaryData.dataMode === 'supabase' ? 'Supabase DB 연결' : '로컬 CSV 안전 모드';
+
+  renderKpis(summaryData.kpi);
+  renderDistrictChart(summaryData.districtComparison);
+  renderCategoryChart(summaryData.categoryBreakdown);
+  renderRecommendationsTable(recsData.recommendations);
+}
+
+/**
+ * 상단 KPI 카드 4개를 안전하게 업데이트합니다.
+ */
+function renderKpis(kpi) {
+  kpiCoreSalesShare.textContent = `${kpi.coreSalesSharePct}%`;
+  kpiCoreRatioSub.textContent = `전체 도서 중 핵심도서 종수 비중 ${kpi.coreBookRatioPct}% (${kpi.coreBookCount}종)`;
+
+  kpiAvgAttach.textContent = `${kpi.avgStationeryAttachRate}%`;
+  kpiCoreAttachSub.textContent = `핵심도서 평균 동반구매율 ${kpi.coreAvgStationeryAttachRate}%`;
+
+  kpiBookSales.textContent = `${kpi.totalBookSales.toLocaleString()}권`;
+  kpiTotalBooksSub.textContent = `관리 도서 총 ${kpi.totalBooks.toLocaleString()}종`;
+
+  kpiStationerySales.textContent = `${kpi.totalStationerySales.toLocaleString()}개`;
+}
+
+/**
+ * 상권별 핵심도서 판매 비중 & 문구 동반구매율 비교 차트를 그립니다.
+ */
+function renderDistrictChart(comparison) {
+  const ctx = document.getElementById('district-chart').getContext('2d');
+  if (state.districtChart) {
+    state.districtChart.destroy();
+  }
+
+  state.districtChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: comparison.map((d) => `${d.districtType}`),
+      datasets: [
+        {
+          label: '핵심도서 판매 비중 (%)',
+          data: comparison.map((d) => d.coreSalesSharePct),
+          backgroundColor: '#14284b',
+          borderRadius: 6,
+        },
+        {
+          label: '평균 문구 동반구매율 (%)',
+          data: comparison.map((d) => d.avgStationeryAttachRate),
+          backgroundColor: '#1f7a54',
+          borderRadius: 6,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: {
+          beginAtZero: true,
+          max: 100,
+          ticks: {
+            callback: (val) => `${val}%`,
+          },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * 세부 카테고리별 월간 판매량 TOP 7 가로 막대 차트를 그립니다.
+ */
+function renderCategoryChart(categories) {
+  const top7 = categories.slice(0, 7);
+  categoryChartCaption.textContent = `${state.selectedDistrict} 기준`;
+
+  const ctx = document.getElementById('category-chart').getContext('2d');
+  if (state.categoryChart) {
+    state.categoryChart.destroy();
+  }
+
+  state.categoryChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: top7.map((c) => c.category),
+      datasets: [
+        {
+          label: '월간 도서 판매량 (권)',
+          data: top7.map((c) => c.totalBookSales),
+          backgroundColor: '#2c5282',
+          borderRadius: 6,
+        },
+      ],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+      },
+    },
+  });
+}
+
+/**
+ * 발주 추천 TOP 목록 또는 검색 결과를 테이블에 렌더링합니다. (XSS 방지: textContent 사용)
+ */
+function renderRecommendationsTable(items, isSearchResult = false) {
+  recommendationsTbody.textContent = '';
+
+  if (!items || items.length === 0) {
+    const emptyTr = document.createElement('tr');
+    const emptyTd = document.createElement('td');
+    emptyTd.colSpan = 9;
+    emptyTd.className = 'empty-cell';
+    emptyTd.textContent = '조건에 일치하는 도서 데이터가 없습니다.';
+    emptyTr.appendChild(emptyTd);
+    recommendationsTbody.appendChild(emptyTr);
+    return;
+  }
+
+  items.forEach((item, index) => {
+    const tr = document.createElement('tr');
+
+    const rank = item.rank || index + 1;
+    const district = item.districtType || item.district_type || '-';
+    const isCore =
+      typeof item.isCoreBook === 'boolean'
+        ? item.isCoreBook
+        : item.is_core_book === 'Y';
+    const title = item.title || '-';
+    const author = item.author || '';
+    const category = item.hypothesisCategory || item.hypothesis_category || '-';
+    const bookSales = item.monthlyBookSales ?? item.monthly_book_sales ?? 0;
+    const statCat = item.stationeryCategory || item.stationery_category || '-';
+    const attachRate = item.stationeryAttachRate ?? item.stationery_attach_rate ?? 0;
+    const suggestion =
+      item.displaySuggestion ||
+      (attachRate >= 20 ? '도서+문구 묶음 전면 매대 추천' : '상권 핵심 평대 우선 진열');
+
+    const tdRank = document.createElement('td');
+    tdRank.textContent = isSearchResult ? `검색 ${rank}` : String(rank);
+    tr.appendChild(tdRank);
+
+    const tdDistrict = document.createElement('td');
+    tdDistrict.textContent = district;
+    tr.appendChild(tdDistrict);
+
+    const tdCore = document.createElement('td');
+    const coreSpan = document.createElement('span');
+    coreSpan.className = isCore ? 'pill-core' : 'pill-normal';
+    coreSpan.textContent = isCore ? '핵심도서' : '일반도서';
+    tdCore.appendChild(coreSpan);
+    tr.appendChild(tdCore);
+
+    const tdTitle = document.createElement('td');
+    const strongTitle = document.createElement('strong');
+    strongTitle.textContent = title;
+    tdTitle.appendChild(strongTitle);
+    if (author) {
+      const authorBr = document.createElement('div');
+      authorBr.style.fontSize = '0.78rem';
+      authorBr.style.color = '#5c667a';
+      authorBr.textContent = author;
+      tdTitle.appendChild(authorBr);
+    }
+    tr.appendChild(tdTitle);
+
+    const tdCat = document.createElement('td');
+    tdCat.textContent = category;
+    tr.appendChild(tdCat);
+
+    const tdSales = document.createElement('td');
+    tdSales.textContent = `${Number(bookSales).toLocaleString()}권`;
+    tr.appendChild(tdSales);
+
+    const tdStatCat = document.createElement('td');
+    tdStatCat.textContent = statCat;
+    tr.appendChild(tdStatCat);
+
+    const tdAttach = document.createElement('td');
+    tdAttach.textContent = `${attachRate}%`;
+    tr.appendChild(tdAttach);
+
+    const tdSug = document.createElement('td');
+    tdSug.textContent = suggestion;
+    tr.appendChild(tdSug);
+
+    recommendationsTbody.appendChild(tr);
+  });
+}
+
+/* ==========================================================================
+   이벤트 리스너 등록
+   ========================================================================== */
+
+// 시연용 데모 계정 버튼 클릭 시 자동 입력
+document.querySelectorAll('.btn-demo').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    employeeNoInput.value = btn.dataset.emp || '';
+    passwordInput.value = btn.dataset.pw || '';
+    loginErrorEl.hidden = true;
+  });
+});
+
+// 로그인 폼 제출
+loginForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  loginErrorEl.hidden = true;
+
+  try {
+    const res = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        employeeNo: employeeNoInput.value.trim(),
+        password: passwordInput.value,
+      }),
+    });
+
+    state.token = res.token;
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+    showDashboard(res.user);
+    await loadDashboardData();
+  } catch (err) {
+    loginErrorEl.textContent = err.message;
+    loginErrorEl.hidden = false;
+  }
+});
+
+// 로그아웃
+logoutBtn.addEventListener('click', handleLogout);
+
+// 상권 선택 탭 클릭
+districtTabsEl.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+
+  document.querySelectorAll('.tab-btn').forEach((el) => el.classList.remove('active'));
+  btn.classList.add('active');
+
+  state.selectedDistrict = btn.dataset.district || '전체';
+  applyDistrictPreset(state.selectedDistrict);
+  bookFilterInput.value = '';
+  await loadDashboardData();
+});
+
+// 북마스터 AI 고객 응대 폼 제출
+bookmasterForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const query = bookmasterQueryInput.value.trim();
+  if (query.length < 2) return;
+
+  bookmasterBtn.disabled = true;
+  bookmasterBtn.textContent = '검색 중...';
+  bookmasterResult.hidden = false;
+  bookmasterResult.textContent = 'AI가 사내 도서 데이터베이스를 분석 중입니다...';
+
+  try {
+    const res = await apiRequest('/api/ai/bookmaster-search', {
+      method: 'POST',
+      body: JSON.stringify({
+        district: state.selectedDistrict,
+        query,
+      }),
+    });
+
+    bookmasterResult.textContent = `[모드: ${res.aiMode}]\n\n${res.answer}`;
+  } catch (err) {
+    bookmasterResult.textContent = `오류: ${err.message}`;
+  } finally {
+    bookmasterBtn.disabled = false;
+    bookmasterBtn.textContent = 'AI 도서 찾기';
+  }
+});
+
+// 매장 MD 발주·매대 기획 리포트 생성
+mdReportForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const focusTopic = mdFocusTopicInput.value.trim();
+
+  mdReportBtn.disabled = true;
+  mdReportBtn.textContent = '생성 중...';
+  mdReportResult.hidden = false;
+  mdReportResult.textContent = '상권 판매 지표와 동반구매율을 바탕으로 리포트를 작성 중입니다...';
+
+  try {
+    const res = await apiRequest('/api/ai/md-report', {
+      method: 'POST',
+      body: JSON.stringify({
+        district: state.selectedDistrict,
+        branchName: mdBranchNameInput.value.trim(),
+        ageGroup: mdAgeGroupInput.value.trim(),
+        peakTime: mdPeakTimeInput.value.trim(),
+        focusTopic,
+      }),
+    });
+
+    mdReportResult.textContent = `[모드: ${res.aiMode}]\n\n${res.report}`;
+  } catch (err) {
+    mdReportResult.textContent = `오류: ${err.message}`;
+  } finally {
+    mdReportBtn.disabled = false;
+    mdReportBtn.textContent = '기획 리포트 생성';
+  }
+});
+
+// 테이블 키워드 검색 및 초기화
+bookFilterBtn.addEventListener('click', async () => {
+  const q = bookFilterInput.value.trim();
+  if (!q) {
+    await loadDashboardData();
+    return;
+  }
+
+  try {
+    const district = encodeURIComponent(state.selectedDistrict);
+    const keyword = encodeURIComponent(q);
+    const res = await apiRequest(
+      `/api/dashboard/books?district=${district}&q=${keyword}&limit=20`
+    );
+    renderRecommendationsTable(res.books, true);
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+bookResetBtn.addEventListener('click', async () => {
+  bookFilterInput.value = '';
+  await loadDashboardData();
+});
+
+// 페이지 최초 로드 시 기존 로그인 세션 복구 시도
+(async function initApp() {
+  if (!state.token) return;
+
+  try {
+    const me = await apiRequest('/api/auth/me');
+    showDashboard(me.user);
+    await loadDashboardData();
+  } catch {
+    handleLogout();
+  }
+})();

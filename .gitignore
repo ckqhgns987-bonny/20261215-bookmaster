@@ -1,0 +1,12 @@
+# 환경 변수(API 키, DB 접속 정보, 암호화 키)는 절대 Git에 올리지 않습니다.
+.env
+.env.local
+
+# Node.js 패키지 폴더
+node_modules/
+
+# 로그 및 임시 파일
+*.log
+npm-debug.log*
+__pycache__/
+.DS_Store

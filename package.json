@@ -1,0 +1,20 @@
+{
+  "name": "kyobo-curation-dashboard",
+  "version": "1.0.0",
+  "description": "교보문고 오프라인 영업점 상권별 도서·문구 큐레이션 및 발주·응대 AI 대시보드",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "bcryptjs": "^3.0.3",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0"
+  }
+}

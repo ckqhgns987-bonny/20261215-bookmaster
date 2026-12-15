@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>교보문고 | 상권별 도서·문구 큐레이션 AI 대시보드</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+  <!-- 시각화 차트 라이브러리 (Chart.js) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- 1. 사내 직원 로그인 화면 (인증 전 표시) -->
+  <section id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="brand-badge">KYOBO BOOK CENTRE · INTERNAL AI</div>
+      <h1>교보문고 사내 큐레이션 AI 대시보드</h1>
+      <p class="login-subtitle">
+        오프라인 영업점 상권별 도서·문구 동반구매 분석 및 북마스터 응대 시스템
+      </p>
+
+      <form id="login-form" class="login-form">
+        <div class="form-group">
+          <label for="employee-no">사원번호</label>
+          <input
+            type="text"
+            id="employee-no"
+            name="employeeNo"
+            placeholder="예: KB202001"
+            required
+            autocomplete="username"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="employee-password">비밀번호</label>
+          <input
+            type="password"
+            id="employee-password"
+            name="password"
+            placeholder="비밀번호를 입력하세요"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+
+        <p id="login-error" class="error-text" hidden></p>
+
+        <button type="submit" id="login-submit-btn" class="btn-primary full-width">
+          사내 시스템 로그인
+        </button>
+      </form>
+
+      <!-- 교육 및 시연용 빠른 계정 선택 버튼 -->
+      <div class="demo-accounts">
+        <p class="demo-title">시연용 사내 테스트 계정 (클릭 시 자동 입력)</p>
+        <div class="demo-btn-group">
+          <button type="button" class="btn-demo" data-emp="KB202001" data-pw="kyobo_md_2026!">
+            김서연 (도서 MD)
+          </button>
+          <button type="button" class="btn-demo" data-emp="KB202305" data-pw="kyobo_bm_2026!">
+            박민준 (북마스터)
+          </button>
+          <button type="button" class="btn-demo" data-emp="KB201502" data-pw="kyobo_mgr_2026!">
+            이지훈 (점장)
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 메인 사내 대시보드 (로그인 성공 후 표시) -->
+  <div id="dashboard-screen" class="dashboard-layout" hidden>
+    <!-- 상단 네비게이션 헤더 -->
+    <header class="top-header">
+      <div class="header-left">
+        <span class="logo-mark">KYOBO</span>
+        <div>
+          <h2 class="header-title">상권별 도서·문구 큐레이션 &amp; AI 응대 대시보드</h2>
+          <p class="header-meta">
+            데이터 모드: <span id="data-mode-badge" class="badge-mode">확인 중</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="user-profile">
+          <span id="user-role-badge" class="badge-role">직무</span>
+          <span id="user-name-label" class="user-name">직원명</span>
+          <span id="user-branch-label" class="user-branch">지점명</span>
+        </div>
+        <button type="button" id="logout-btn" class="btn-outline">로그아웃</button>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- 상권 선택 탭 -->
+      <section class="district-tabs-section" aria-label="상권 선택">
+        <div class="district-tabs" id="district-tabs">
+          <button type="button" class="tab-btn active" data-district="전체">
+            전체 상권 통합
+          </button>
+          <button type="button" class="tab-btn" data-district="회사상권">
+            회사상권 (강남/광화문 오피스점)
+          </button>
+          <button type="button" class="tab-btn" data-district="학군지역">
+            학군지역 (대치/목동 학군점)
+          </button>
+          <button type="button" class="tab-btn" data-district="대학가상권">
+            대학가상권 (신촌/안암 대학가점)
+          </button>
+        </div>
+      </section>
+
+      <!-- 핵심 KPI 카드 4종 -->
+      <section class="kpi-grid" aria-label="핵심 성과 지표">
+        <article class="kpi-card highlight">
+          <span class="kpi-label">핵심도서 월간 판매 비중</span>
+          <strong id="kpi-core-sales-share" class="kpi-value">-</strong>
+          <span id="kpi-core-ratio-sub" class="kpi-sub">전체 도서 중 핵심도서 종수 비중 -</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">평균 문구 동반구매율</span>
+          <strong id="kpi-avg-attach" class="kpi-value">-</strong>
+          <span id="kpi-core-attach-sub" class="kpi-sub">핵심도서 평균 동반구매율 -</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">월간 도서 판매량</span>
+          <strong id="kpi-book-sales" class="kpi-value">-</strong>
+          <span id="kpi-total-books-sub" class="kpi-sub">관리 도서 총 -종</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">월간 연계 문구 판매량</span>
+          <strong id="kpi-stationery-sales" class="kpi-value">-</strong>
+          <span class="kpi-sub">핫트랙스 크로스셀링 합계</span>
+        </article>
+      </section>
+
+      <!-- 차트 영역 (상권별 비교 + 세부 카테고리별 판매량) -->
+      <section class="charts-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>상권별 핵심도서 판매 비중 &amp; 문구 동반구매율 비교</h3>
+            <span class="panel-caption">3대 오프라인 상권 데이터</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="district-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>세부 카테고리별 월간 판매량 TOP 7</h3>
+            <span id="category-chart-caption" class="panel-caption">전체 상권 기준</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="category-chart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI 기능 영역 (좌: 북마스터 응대 / 우: MD 발주·매대 기획 리포트) -->
+      <section class="ai-grid">
+        <!-- 북마스터 AI 다중 단서 역추적 -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3>북마스터 AI 고객 응대 (다중 단서 역추적)</h3>
+            <span class="badge-tag">전 직원 사용 가능</span>
+          </div>
+          <p class="panel-desc">
+            고객의 모호한 설명(표지 느낌, 대상, 주제 등)을 입력하면 사내 DB에서 도서·서가(KDC)·연계 문구를 즉시 찾아줍니다.
+          </p>
+          <form id="bookmaster-form" class="ai-form">
+            <input
+              type="text"
+              id="bookmaster-query"
+              placeholder="예: 직장인 재테크 투자 책, 초등학생 과학 만화, 토익 공부"
+              required
+              minlength="2"
+              maxlength="300"
+            />
+            <button type="submit" id="bookmaster-btn" class="btn-primary">
+              AI 도서 찾기
+            </button>
+          </form>
+          <div id="bookmaster-result" class="ai-result-box" hidden></div>
+        </div>
+
+        <!-- 매장 MD 상권별 발주·매대 기획 리포트 -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3>매장 MD 발주·매대 기획 AI 리포트</h3>
+            <span id="md-rbac-tag" class="badge-tag navy">MD · 점장 전용</span>
+          </div>
+          <p class="panel-desc">
+            선택된 상권의 핵심도서 및 문구 동반구매 지표를 바탕으로 점장 보고용 요약과 묶음 매대 기획안을 생성합니다.
+          </p>
+          <form id="md-report-form" class="ai-form-stack">
+            <div class="ai-context-row">
+              <input
+                type="text"
+                id="md-branch-name"
+                placeholder="지점명 (예: 광화문점)"
+                maxlength="60"
+              />
+              <input
+                type="text"
+                id="md-age-group"
+                placeholder="주요 연령대 (예: 3040 직장인)"
+                maxlength="60"
+              />
+              <input
+                type="text"
+                id="md-peak-time"
+                placeholder="피크타임 (예: 평일 12:00~14:00 점심시간)"
+                maxlength="80"
+              />
+            </div>
+            <div class="ai-form">
+              <input
+                type="text"
+                id="md-focus-topic"
+                placeholder="기획 주제 (예: 신학기 필기구 묶음 매대, 직장인 자기계발 평대)"
+                maxlength="200"
+              />
+              <button type="submit" id="md-report-btn" class="btn-navy">
+                기획 리포트 생성
+              </button>
+            </div>
+          </form>
+          <div id="md-rbac-notice" class="rbac-notice" hidden>
+            현재 직무(북마스터)는 조회·응대 권한만 보유하고 있어 MD 전용 발주 리포트 생성은 제한됩니다.
+          </div>
+          <div id="md-report-result" class="ai-result-box" hidden></div>
+        </div>
+      </section>
+
+      <!-- 발주 추천 TOP 목록 테이블 -->
+      <section class="panel table-panel">
+        <div class="panel-header">
+          <div>
+            <h3>상권별 발주 추천 &amp; 문구 크로스셀링 TOP 10</h3>
+            <span class="panel-caption">핵심도서 여부 · 월간 판매량 · 문구 동반구매율 기준 정렬</span>
+          </div>
+          <div class="search-inline">
+            <input
+              type="text"
+              id="book-filter-input"
+              placeholder="서명 또는 저자 필터 검색..."
+            />
+            <button type="button" id="book-filter-btn" class="btn-outline">검색</button>
+            <button type="button" id="book-reset-btn" class="btn-outline">초기화</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>순위</th>
+                <th>상권</th>
+                <th>구분</th>
+                <th>서명 / 저자</th>
+                <th>세부 카테고리</th>
+                <th>월간 도서판매</th>
+                <th>연계 문구 카테고리</th>
+                <th>동반구매율</th>
+                <th>매대 진열 제안</th>
+              </tr>
+            </thead>
+            <tbody id="recommendations-tbody">
+              <tr>
+                <td colspan="9" class="empty-cell">데이터를 불러오는 중입니다...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
