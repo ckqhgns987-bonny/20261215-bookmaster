@@ -7,8 +7,7 @@
  */
 
 import express from 'express';
-import { getSupabaseClient } from '../utils/supabaseClient.js';
-import { getFallbackBooks } from '../utils/csvFallback.js';
+import { getSupabaseClient, fetchAllBooks } from '../utils/supabaseClient.js';
 import { requireAuth, requireRole } from '../middleware/authMiddleware.js';
 import {
   runBookmasterSearch,
@@ -32,32 +31,11 @@ function validateDistrict(rawDistrict) {
 }
 
 /**
- * 도서 데이터를 Supabase 또는 로컬 CSV에서 로드합니다.
+ * 도서 데이터를 Supabase(페이지네이션) 또는 로컬 CSV에서 로드합니다.
  */
 async function loadBooksForAi(district = '전체') {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    let query = supabase
-      .from('bookstore_books')
-      .select(
-        'id, district_type, branch_name, is_core_book, hypothesis_category, title, author, publisher, kdc, subject_major, reader_target, monthly_book_sales, stationery_category, stationery_attach_rate, monthly_stationery_sales'
-      )
-      .range(0, 2999);
-
-    if (district && district !== '전체') {
-      query = query.eq('district_type', district);
-    }
-
-    const { data, error } = await query;
-    if (!error && Array.isArray(data) && data.length > 0) {
-      return data;
-    }
-  }
-
-  const allBooks = getFallbackBooks();
-  return district && district !== '전체'
-    ? allBooks.filter((b) => b.district_type === district)
-    : allBooks;
+  const { books } = await fetchAllBooks(district);
+  return books;
 }
 
 /**

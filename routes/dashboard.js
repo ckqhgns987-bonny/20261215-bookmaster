@@ -11,8 +11,7 @@
  */
 
 import express from 'express';
-import { getSupabaseClient } from '../utils/supabaseClient.js';
-import { getFallbackBooks } from '../utils/csvFallback.js';
+import { fetchAllBooks } from '../utils/supabaseClient.js';
 import { requireAuth, requireRole } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
@@ -40,41 +39,12 @@ function parseSafeLimit(rawLimit, defaultValue = 10, max = 100) {
 }
 
 /**
- * Supabase 또는 로컬 CSV에서 도서·문구 데이터를 불러옵니다.
+ * Supabase(페이지네이션) 또는 로컬 CSV에서 도서·문구 데이터를 불러옵니다.
  * @param {string} district 상권 필터 ('전체' | '회사상권' | '학군지역' | '대학가상권')
  * @returns {Promise<{ dataMode: string, books: Array<Object> }>}
  */
 async function loadBooksByDistrict(district = '전체') {
-  const supabase = getSupabaseClient();
-
-  if (supabase) {
-    let query = supabase
-      .from('bookstore_books')
-      .select(
-        'id, district_type, branch_name, data_source, is_core_book, hypothesis_category, title, author, publisher, publish_year, isbn, isbn_add_code, reader_target, kdc, subject_major, library_loans, monthly_book_sales, stationery_category, stationery_attach_rate, monthly_stationery_sales'
-      )
-      .range(0, 2999); // 1,540건 전체 조회를 위해 충분한 범위 지정
-
-    if (district && district !== '전체') {
-      query = query.eq('district_type', district);
-    }
-
-    const { data, error } = await query;
-    if (error) {
-      console.error('[Dashboard] Supabase 조회 오류, CSV 폴백 전환:', error.message);
-    } else if (Array.isArray(data) && data.length > 0) {
-      return { dataMode: 'supabase', books: data };
-    }
-  }
-
-  // Supabase 미연결 또는 데이터 비어있을 시 로컬 CSV 폴백
-  const allBooks = getFallbackBooks();
-  const filtered =
-    district && district !== '전체'
-      ? allBooks.filter((b) => b.district_type === district)
-      : allBooks;
-
-  return { dataMode: 'csv-fallback', books: filtered };
+  return fetchAllBooks(district);
 }
 
 /**
