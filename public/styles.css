@@ -1,21 +1,23 @@
 /* ==========================================================================
    교보문고 사내 도서·문구 큐레이션 AI 대시보드 스타일시트 (public/styles.css)
-   - 교보문고 네이비(#14284B) & 교보 그린(#1F7A54) 브랜드 컬러 기반
+   - 교보문고 공식 브랜드 컬러: 교보 그린(#4DAC27), 교보 인디고(#242B5E / #3C468E),
+     따뜻한 서점 페이퍼 톤(#F7F7F4) 기반
    ========================================================================== */
 
 :root {
-  --kyobo-navy: #14284b;
-  --kyobo-navy-dark: #0e1d38;
-  --kyobo-green: #1f7a54;
-  --kyobo-green-hover: #176042;
-  --bg-page: #f4f6f9;
+  --kyobo-navy: #242b5e;
+  --kyobo-navy-dark: #191f47;
+  --kyobo-indigo: #3c468e;
+  --kyobo-green: #4dac27;
+  --kyobo-green-hover: #3b8b1b;
+  --bg-page: #f7f7f4;
   --bg-card: #ffffff;
-  --border-color: #dce2ec;
-  --text-main: #1d2433;
-  --text-sub: #5c667a;
+  --border-color: #e4e5df;
+  --text-main: #1b1d22;
+  --text-sub: #666970;
   --danger: #c62828;
-  --shadow-sm: 0 2px 8px rgba(20, 40, 75, 0.06);
-  --shadow-md: 0 8px 24px rgba(20, 40, 75, 0.1);
+  --shadow-sm: 0 2px 10px rgba(36, 43, 94, 0.05);
+  --shadow-md: 0 12px 32px rgba(25, 31, 71, 0.14);
 }
 
 * {
@@ -88,6 +90,43 @@ button:disabled {
   width: 100%;
 }
 
+/* ---------- 교보문고 브랜드 로고 ---------- */
+.kyobo-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kyobo-book-icon {
+  width: 36px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.kyobo-wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.kyobo-kr {
+  font-size: 1.22rem;
+  font-weight: 700;
+  color: var(--kyobo-navy);
+  letter-spacing: -0.03em;
+}
+
+.kyobo-en {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--kyobo-green);
+  letter-spacing: 0.08em;
+}
+
+.login-logo {
+  margin-bottom: 14px;
+}
+
 /* ---------- 1. 로그인 화면 ---------- */
 .login-screen {
   min-height: 100vh;
@@ -95,28 +134,29 @@ button:disabled {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: linear-gradient(135deg, #14284b 0%, #1e3b6e 55%, #174c4f 100%);
+  background: linear-gradient(135deg, #242b5e 0%, #3c468e 58%, #2d6a3e 100%);
 }
 
 .login-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 450px;
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 36px 32px;
   box-shadow: var(--shadow-md);
+  border-top: 4px solid var(--kyobo-green);
 }
 
 .brand-badge {
   display: inline-block;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--kyobo-green);
-  background: #eaf5ef;
+  color: var(--kyobo-indigo);
+  background: #eff1fb;
   padding: 4px 10px;
   border-radius: 999px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .login-card h1 {
@@ -197,77 +237,82 @@ button:disabled {
   background-color: #e1eaf6;
 }
 
-/* ---------- 2. 대시보드 상단 헤더 ---------- */
+/* ---------- 2. 대시보드 상단 헤더 (교보문고 클린 화이트 + 그린 포인트 바) ---------- */
 .top-header {
-  background-color: var(--kyobo-navy);
-  color: #ffffff;
+  background-color: #ffffff;
+  color: var(--text-main);
+  border-top: 3px solid var(--kyobo-green);
+  border-bottom: 1px solid var(--border-color);
   padding: 14px 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
 }
 
-.logo-mark {
-  background-color: var(--kyobo-green);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 0.95rem;
-  letter-spacing: 0.08em;
-  padding: 8px 12px;
-  border-radius: 8px;
+.header-divider {
+  width: 1px;
+  height: 28px;
+  background-color: var(--border-color);
 }
 
 .header-title {
-  font-size: 1.12rem;
+  font-size: 1.06rem;
   font-weight: 700;
+  color: var(--kyobo-navy);
 }
 
 .header-meta {
-  font-size: 0.78rem;
-  color: #c5d1e5;
+  font-size: 0.76rem;
+  color: var(--text-sub);
   margin-top: 2px;
 }
 
 .badge-mode {
-  background: rgba(255, 255, 255, 0.16);
+  background: #eef6eb;
   padding: 2px 8px;
   border-radius: 999px;
-  color: #ffffff;
-  font-weight: 600;
+  color: var(--kyobo-green-hover);
+  font-weight: 700;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .user-profile {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
+  background: #f5f5f2;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
 }
 
 .badge-role {
-  background-color: #2b4c80;
+  background-color: var(--kyobo-navy);
+  color: #ffffff;
   padding: 3px 9px;
-  border-radius: 6px;
-  font-size: 0.76rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
   font-weight: 700;
 }
 
 .user-branch {
-  color: #c5d1e5;
-  font-size: 0.82rem;
+  color: var(--text-sub);
+  font-size: 0.8rem;
 }
 
 /* ---------- 메인 컨테이너 & 상권 탭 ---------- */

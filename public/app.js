@@ -252,13 +252,13 @@ function renderDistrictChart(comparison) {
         {
           label: '핵심도서 판매 비중 (%)',
           data: comparison.map((d) => d.coreSalesSharePct),
-          backgroundColor: '#14284b',
+          backgroundColor: '#242b5e',
           borderRadius: 6,
         },
         {
           label: '평균 문구 동반구매율 (%)',
           data: comparison.map((d) => d.avgStationeryAttachRate),
-          backgroundColor: '#1f7a54',
+          backgroundColor: '#4dac27',
           borderRadius: 6,
         },
       ],
@@ -299,7 +299,7 @@ function renderCategoryChart(categories) {
         {
           label: '월간 도서 판매량 (권)',
           data: top7.map((c) => c.totalBookSales),
-          backgroundColor: '#2c5282',
+          backgroundColor: '#3c468e',
           borderRadius: 6,
         },
       ],
