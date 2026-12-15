@@ -29,6 +29,9 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+// Vercel 등 리버스 프록시 환경에서 X-Forwarded-For 헤더를 신뢰하도록 설정 (rate-limit 오류 방지)
+app.set('trust proxy', 1);
+
 // 4. 기본 보안 미들웨어 설정
 //    - helmet(): 클릭재킹, XSS 등 주요 웹 보안 위협을 막는 HTTP 보안 헤더 자동 추가
 app.use(

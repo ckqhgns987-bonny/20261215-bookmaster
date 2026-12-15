@@ -91,7 +91,16 @@ async function apiRequest(url, options = {}) {
     headers,
   });
 
-  const data = await response.json();
+  const contentType = response.headers.get('content-type') || '';
+  let data = null;
+  if (contentType.includes('application/json')) {
+    data = await response.json();
+  } else {
+    const rawText = await response.text();
+    throw new Error(
+      `서버 응답 형식 오류 (HTTP ${response.status}): ${rawText.slice(0, 80) || 'JSON 응답이 아닙니다.'}`
+    );
+  }
 
   if (response.status === 401 && state.token) {
     // 세션이 만료된 경우 자동 로그아웃 처리
