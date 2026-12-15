@@ -24,6 +24,11 @@
   padding: 0;
 }
 
+/* display: flex/grid가 적용된 요소도 hidden 속성 시 완전히 숨김 처리 */
+[hidden] {
+  display: none !important;
+}
+
 body {
   font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-page);

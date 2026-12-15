@@ -130,6 +130,7 @@ function showDashboard(user) {
   state.user = user;
   loginScreen.hidden = true;
   dashboardScreen.hidden = false;
+  window.scrollTo({ top: 0, behavior: 'instant' });
 
   userRoleBadge.textContent = formatRoleName(user.role);
   userNameLabel.textContent = `${user.name} (${user.employeeNo})`;
